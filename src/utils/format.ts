@@ -9,6 +9,18 @@ export function formatCurrency(amount: number, currency = 'USD'): string {
   }).format(amount);
 }
 
+export function formatDecimal(value: string, locale: string, places = 2): string {
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: places, maximumFractionDigits: 8,
+  }).format(Number(value));
+}
+
+export function formatDayLocal(date: string, locale: string, withYear = true): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: '2-digit', month: '2-digit', year: withYear ? 'numeric' : undefined, timeZone: 'UTC',
+  }).format(new Date(date));
+}
+
 export function formatDate(date: string | null | undefined): string {
   if (!date) return '—';
   return dayjs(date).format('MMM DD, YYYY');
