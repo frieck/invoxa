@@ -6,7 +6,7 @@ export function parsedTx(overrides: Partial<ParsedTransaction> = {}): ParsedTran
     sourceRef: 'line 1', date: '2026-06-03', time: null, externalId: null,
     description: 'Incoming', amount: '100.00', currency: 'USD', direction: 'credit',
     suggestedNature: 'unidentified', suggestedDescription: 'Incoming',
-    counterAmount: null, counterCurrency: null, fee: null, feeCurrency: null, raw: {},
+    counterAmount: null, counterCurrency: null, fee: null, feeCurrency: null, status: null, raw: {},
     ...overrides,
   };
 }

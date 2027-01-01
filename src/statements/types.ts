@@ -35,6 +35,8 @@ export interface ParsedTransaction {
   counterCurrency: string | null;
   fee: DecimalString | null;
   feeCurrency: string | null;
+  // As the document words it ("Completed", "Refused"). The importer never drops a row because of it.
+  status: string | null;
   // Columns exactly as the document shows them.
   raw: Record<string, string>;
 }
