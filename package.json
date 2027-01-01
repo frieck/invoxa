@@ -16,6 +16,7 @@
     "tauri:build:windows": "tauri build --target x86_64-pc-windows-msvc",
     "tauri:icon": "tauri icon app-icon.png",
     "type-check": "tsc --noEmit",
+    "test": "vitest run",
     "prepare": "husky"
   },
   "dependencies": {
@@ -38,6 +39,7 @@
     "ag-grid-community": "^33.0.0",
     "ag-grid-react": "^33.0.0",
     "dayjs": "^1.11.13",
+    "decimal.js": "^10.6.0",
     "html2canvas": "^1.4.1",
     "i18next": "^26.3.0",
     "jspdf": "^2.5.2",
@@ -62,6 +64,7 @@
     "postcss-preset-mantine": "^1.17.0",
     "postcss-simple-vars": "^7.0.1",
     "typescript": "~5.6.2",
-    "vite": "^6.0.3"
+    "vite": "^6.0.3",
+    "vitest": "^5.1.2"
   }
 }
