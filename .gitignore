@@ -16,3 +16,9 @@ Thumbs.db
 .idea/
 *.swp
 
+
+# Bank statements: this repository is public, so only synthetic fixtures are allowed
+*.[pP][dD][fF]
+*.[oO][fF][xX]
+*.[cC][sS][vV]
+!src/statements/__fixtures__/**
