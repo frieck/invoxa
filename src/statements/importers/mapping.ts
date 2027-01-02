@@ -1,7 +1,7 @@
 import { decimal } from '../money';
 import type { Direction, ParsedStatement, ParsedTransaction } from '../types';
-import { CsvError, readCsv } from './csvTable';
-import type { CsvDelimiter, CsvRow, CsvTable } from './csvTable';
+import { FileError } from './table';
+import type { StatementTable, TableRow } from './table';
 import { directionFromText } from './typeWords';
 import { parseAmount, parseDate } from './values';
 import type { DateOrder, DecimalSeparator } from './values';
@@ -30,13 +30,15 @@ export interface ReceivedSide {
 }
 
 // Plain JSON, so it can be saved and applied to next month's file.
-export interface CsvMapping {
-  delimiter: CsvDelimiter;
+export interface ColumnMapping {
+  delimiter: StatementTable['delimiter'];
   // Every header of the file the mapping was made for.
   headers: string[];
   dateColumn: string;
   dateOrder: DateOrder;
   descriptionColumn: string;
+  // For the OFX, when the document leaves the description empty.
+  emptyDescription?: string;
   decimalSeparator: DecimalSeparator;
   amount: AmountMapping;
   currency: { column: string } | { fixed: string };
@@ -61,7 +63,7 @@ export interface RowIssue {
   cells: string[];
 }
 
-export interface CsvImport {
+export interface TableImport {
   statement: ParsedStatement;
   // Rows left out of the statement because they could not be read. The user has to see them.
   issues: RowIssue[];
@@ -73,7 +75,7 @@ class RowError extends Error {
   }
 }
 
-export function headersChanged(mapping: CsvMapping, table: CsvTable): boolean {
+export function headersChanged(mapping: ColumnMapping, table: StatementTable): boolean {
   return JSON.stringify(mapping.headers) !== JSON.stringify(table.headers);
 }
 
@@ -101,7 +103,7 @@ function directionFromSides(sent: string, received: string, accountCurrency: str
 
 function readAmount(
   raw: Record<string, string>,
-  mapping: CsvMapping,
+  mapping: ColumnMapping,
 ): { amount: string; currency: string; direction: Direction | null } {
   const { amount } = mapping;
   const currencyText = 'fixed' in mapping.currency ? mapping.currency.fixed : raw[mapping.currency.column];
@@ -153,7 +155,7 @@ function readAmount(
   return unsigned(value.replace('-', ''), value.startsWith('-') ? 'debit' : 'credit');
 }
 
-function readFee(raw: Record<string, string>, mapping: CsvMapping, currency: string) {
+function readFee(raw: Record<string, string>, mapping: ColumnMapping, currency: string) {
   if (!mapping.fee || raw[mapping.fee.column].trim() === '') return null;
   const value = parseAmount(raw[mapping.fee.column], mapping.decimalSeparator);
   if (value === null) throw new RowError('invalid_fee');
@@ -165,7 +167,7 @@ function readFee(raw: Record<string, string>, mapping: CsvMapping, currency: str
   };
 }
 
-function readRow(row: CsvRow, headers: string[], mapping: CsvMapping): ParsedTransaction[] {
+function readRow(row: TableRow, headers: string[], mapping: ColumnMapping): ParsedTransaction[] {
   const extra = row.cells.slice(headers.length);
   if (row.cells.length < headers.length || extra.some((cell) => cell.trim() !== '')) {
     throw new RowError('wrong_cell_count');
@@ -188,7 +190,7 @@ function readRow(row: CsvRow, headers: string[], mapping: CsvMapping): ParsedTra
     currency,
     direction,
     suggestedNature: 'unidentified',
-    suggestedDescription: description,
+    suggestedDescription: description || (mapping.emptyDescription ?? ''),
     counterAmount: null,
     counterCurrency: null,
     fee: fee && mapping.fee?.included ? fee.amount : null,
@@ -211,10 +213,9 @@ function readRow(row: CsvRow, headers: string[], mapping: CsvMapping): ParsedTra
   }];
 }
 
-export function importMappedCsv(bytes: Uint8Array, mapping: CsvMapping): CsvImport {
-  const table = readCsv(bytes, mapping.delimiter);
-  if (headersChanged(mapping, table)) throw new CsvError('header_changed');
-  if (table.rows.length === 0) throw new CsvError('no_transactions');
+export function importTable(table: StatementTable, mapping: ColumnMapping): TableImport {
+  if (headersChanged(mapping, table)) throw new FileError('header_changed');
+  if (table.rows.length === 0) throw new FileError('no_transactions');
 
   const transactions: ParsedTransaction[] = [];
   const issues: RowIssue[] = [];
@@ -229,7 +230,7 @@ export function importMappedCsv(bytes: Uint8Array, mapping: CsvMapping): CsvImpo
 
   return {
     statement: {
-      importerId: 'csv-mapped',
+      importerId: 'column-mapping',
       importerVersion: 1,
       institution: null,
       accountNumber: null,

@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import {
   Autocomplete, Button, Card, Group, MultiSelect, ScrollArea, SegmentedControl, Select, SimpleGrid, Stack, Table, Text,
 } from '@mantine/core';
-import type { CsvTable } from '../../statements/importers/csvTable';
-import type { AmountMapping, CsvMapping, ReceivedSide } from '../../statements/importers/mappedCsv';
+import type { StatementTable } from '../../statements/importers/table';
+import type { AmountMapping, ColumnMapping, ReceivedSide } from '../../statements/importers/mapping';
 import { directionFromText } from '../../statements/importers/typeWords';
 import { possibleDateOrders, possibleDecimalSeparators } from '../../statements/importers/values';
 import type { DateOrder, DecimalSeparator } from '../../statements/importers/values';
@@ -13,6 +13,8 @@ import { PTAX_CURRENCIES } from '../../statements/ptax';
 const PREVIEW_ROWS = 5;
 
 interface Draft {
+  // Like `received`, comes only from a ready-made template.
+  emptyDescription: string | undefined;
   dateColumn: string | null;
   dateOrder: DateOrder | null;
   descriptionColumn: string | null;
@@ -35,10 +37,11 @@ interface Draft {
   idColumn: string | null;
 }
 
-function toDraft(mapping: Partial<CsvMapping> | null): Draft {
+function toDraft(mapping: Partial<ColumnMapping> | null): Draft {
   const amount = mapping?.amount;
   const currency = mapping?.currency;
   return {
+    emptyDescription: mapping?.emptyDescription,
     dateColumn: mapping?.dateColumn ?? null,
     dateOrder: mapping?.dateOrder ?? null,
     descriptionColumn: mapping?.descriptionColumn ?? null,
@@ -74,7 +77,7 @@ function toAmount(d: Draft): AmountMapping | null {
   } : null;
 }
 
-function toMapping(d: Draft, table: CsvTable): CsvMapping | null {
+function toMapping(d: Draft, table: StatementTable): ColumnMapping | null {
   const amount = toAmount(d);
   const fixed = d.fixedCurrency.trim().toUpperCase();
   if (!d.dateColumn || !d.dateOrder || !d.descriptionColumn || !amount || !d.decimalSeparator) return null;
@@ -85,6 +88,7 @@ function toMapping(d: Draft, table: CsvTable): CsvMapping | null {
     dateColumn: d.dateColumn,
     dateOrder: d.dateOrder,
     descriptionColumn: d.descriptionColumn,
+    emptyDescription: d.emptyDescription,
     decimalSeparator: d.decimalSeparator,
     amount,
     currency: d.currencyColumn ? { column: d.currencyColumn } : { fixed },
@@ -96,12 +100,12 @@ function toMapping(d: Draft, table: CsvTable): CsvMapping | null {
 }
 
 interface Props {
-  table: CsvTable;
-  initial: Partial<CsvMapping> | null;
-  onConfirm: (mapping: CsvMapping) => void;
+  table: StatementTable;
+  initial: Partial<ColumnMapping> | null;
+  onConfirm: (mapping: ColumnMapping) => void;
 }
 
-export default function CsvMappingForm({ table, initial, onConfirm }: Props) {
+export default function ColumnMappingForm({ table, initial, onConfirm }: Props) {
   const { t } = useTranslation();
   const columnValues = (column: string | null) => {
     const index = column === null ? -1 : table.headers.indexOf(column);

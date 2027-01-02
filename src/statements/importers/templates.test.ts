@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { readCsv } from './csvTable';
-import { csvTemplates, isComplete, matchTemplate } from './csvTemplates';
-import type { CsvTemplate } from './csvTemplates';
-import { importMappedCsv } from './mappedCsv';
+import { templates, isComplete, matchTemplate } from './templates';
+import type { StatementTemplate } from './templates';
+import { importTable } from './mapping';
 
 // Synthetic data only: this repository is public.
 const file = (...rows: string[][]) => new TextEncoder().encode(
   `\uFEFF${rows.map((row) => row.map((cell) => `"${cell}"`).join(',')).join('\r\n')}`,
 );
-const template = (name: string) => csvTemplates.find((t) => t.name === name) as CsvTemplate;
 
-describe.each(csvTemplates)('$name template', ({ headers, mapping }) => {
+describe.each(templates)('$name template', ({ headers, mapping }) => {
   it('only points at columns the file has', () => {
     const { amount, currency, fee } = mapping;
     const columns = [
@@ -25,14 +24,14 @@ describe.each(csvTemplates)('$name template', ({ headers, mapping }) => {
 });
 
 describe('matchTemplate', () => {
-  const ruvo = template('Ruvo');
+  const ruvo = templates.find((t) => t.name === 'Ruvo' && !t.pdf) as StatementTemplate;
   const row = (date: string, type: string, [sent, from]: string[], [received, to]: string[], fee = '') =>
     [date, type, 'PIX', sent, from, received, to, '', '', '', fee, fee && 'USDC', 'Sucesso'];
   const read = (...rows: string[][]) => {
     const bytes = file(ruvo.headers, ...rows);
     const { mapping } = matchTemplate(readCsv(bytes))!;
     if (!isComplete(mapping)) throw new Error('incomplete');
-    return importMappedCsv(bytes, mapping);
+    return importTable(readCsv(bytes), mapping);
   };
   const day = '05/03/2026 10:00 BRT';
 

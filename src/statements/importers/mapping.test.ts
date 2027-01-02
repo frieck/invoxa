@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { convertTransactions } from '../convert';
 import { buildFitIds } from '../fitId';
 import { generateOfx } from '../ofx';
-import { importMappedCsv } from './mappedCsv';
-import type { CsvMapping } from './mappedCsv';
+import { readCsv } from './csvTable';
+import { importTable } from './mapping';
+import type { ColumnMapping } from './mapping';
 
 // Synthetic data only: this repository is public.
 const bytes = (...lines: string[]) => new TextEncoder().encode(lines.join('\n'));
 const header = 'Date,Details,Amount,Fee,State,Ref';
-const mapping: CsvMapping = {
+const mapping: ColumnMapping = {
   delimiter: ',',
   headers: header.split(','),
   dateColumn: 'Date',
@@ -21,10 +22,12 @@ const mapping: CsvMapping = {
   statusColumn: 'State',
   idColumn: 'Ref',
 };
-const importRows = (overrides: Partial<CsvMapping>, ...rows: string[]) =>
-  importMappedCsv(bytes(header, ...rows), { ...mapping, ...overrides });
+const importCsv = (file: Uint8Array, columns: ColumnMapping) =>
+  importTable(readCsv(file, columns.delimiter ?? undefined), columns);
+const importRows = (overrides: Partial<ColumnMapping>, ...rows: string[]) =>
+  importCsv(bytes(header, ...rows), { ...mapping, ...overrides });
 
-describe('importMappedCsv', () => {
+describe('importTable', () => {
   it('reads a row into the common model and keeps the original columns', () => {
     const { statement, issues } = importRows({}, '2026-06-03 10:15,  Client   payment ,"1,250.50",,Completed,A1');
     expect(issues).toEqual([]);
@@ -47,7 +50,7 @@ describe('importMappedCsv', () => {
   });
 
   it('takes the direction from separate credit and debit columns', () => {
-    const { statement, issues } = importMappedCsv(bytes(
+    const { statement, issues } = importCsv(bytes(
       'Date,Details,In,Out',
       '2026-06-03,a,10.00,',
       '2026-06-03,b,0.00,20.00',
@@ -121,10 +124,10 @@ describe('importMappedCsv', () => {
   });
 
   it('applies a saved mapping to another file and asks for a review when the header changes', () => {
-    const saved: CsvMapping = JSON.parse(JSON.stringify(mapping));
-    expect(importMappedCsv(bytes(header, '2026-07-01,a,1.00,,,'), saved).statement.transactions).toHaveLength(1);
+    const saved: ColumnMapping = JSON.parse(JSON.stringify(mapping));
+    expect(importCsv(bytes(header, '2026-07-01,a,1.00,,,'), saved).statement.transactions).toHaveLength(1);
     for (const changed of ['Date,Details,Amount,State,Fee,Ref', `${header},New`, 'Date,Details,Value,Fee,State,Ref']) {
-      expect(() => importMappedCsv(bytes(changed, '2026-07-01,a,1.00,,,'), saved))
+      expect(() => importCsv(bytes(changed, '2026-07-01,a,1.00,,,'), saved))
         .toThrow(expect.objectContaining({ problem: 'header_changed' }));
     }
   });
@@ -134,7 +137,7 @@ describe('importMappedCsv', () => {
   });
 
   it('goes from a euro CSV of an unknown bank to an OFX in BRL', async () => {
-    const { statement, issues } = importMappedCsv(bytes(
+    const { statement, issues } = importCsv(bytes(
       'Buchung;Text;Betrag',
       '03.06.2026;Zahlung Kunde;1.000,00',
       '05.06.2026;Miete;-250,50',

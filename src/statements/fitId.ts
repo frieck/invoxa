@@ -1,12 +1,12 @@
 import type { ParsedTransaction } from './types';
 
 // Built only from what the document says, so reviewing a transaction or exporting it again keeps
-// its id. Identical rows are told apart by their order in the document.
+// its id. The direction stays out because the user can teach it. Identical rows are told apart by their order in the document.
 export async function buildFitIds(accountKey: string, transactions: ParsedTransaction[]): Promise<string[]> {
   const seen = new Map<string, number>();
   const keys = transactions.map((t) => {
     const key = JSON.stringify([
-      accountKey, t.externalId, t.date, t.time, t.description, t.amount, t.currency, t.direction,
+      accountKey, t.externalId, t.date, t.time, t.description, t.amount, t.currency,
     ]);
     const occurrence = (seen.get(key) ?? 0) + 1;
     seen.set(key, occurrence);

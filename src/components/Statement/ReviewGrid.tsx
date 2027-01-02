@@ -74,7 +74,9 @@ export default function ReviewGrid({ transactions, conversion, loadingRates, onC
     },
     {
       colId: 'status', headerName: t('statement.status'), width: 110, hide: !hasStatus,
-      valueGetter: (p) => p.data!.tx.original.status,
+      valueGetter: (p) => p.data!.tx.original.status ?? '',
+      valueFormatter: (p) => p.value || t('statement.noStatus'),
+      cellStyle: (p) => (p.value ? { color: 'inherit', fontWeight: 400 } : ATTENTION),
     },
     {
       colId: 'rate', headerName: t('statement.rate'), width: 170, type: 'rightAligned',
