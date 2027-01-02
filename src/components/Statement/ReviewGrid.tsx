@@ -63,21 +63,23 @@ export default function ReviewGrid({ transactions, conversion, loadingRates, onC
       cellStyle: (p) => (!p.value && p.data?.tx.included ? ATTENTION : { color: 'inherit', fontWeight: 400 }),
     },
     {
-      colId: 'amount', headerName: t('statement.amount'), width: 135, type: 'rightAligned',
+      colId: 'amount', headerName: t('statement.amount'), width: 155, type: 'rightAligned',
       valueGetter: (p) => Number(p.data!.tx.original.amount) * (p.data!.tx.direction === 'debit' ? -1 : 1),
       valueFormatter: (p) => `${formatDecimal(String(p.value), locale)} ${p.data!.tx.original.currency}`,
     },
     {
-      colId: 'fee', headerName: t('statement.fee'), width: 105, type: 'rightAligned', hide: !hasFee,
+      colId: 'fee', headerName: t('statement.fee'), width: 120, type: 'rightAligned', hide: !hasFee,
       valueGetter: (p) => p.data!.tx.original.fee,
       valueFormatter: (p) => (p.value ? `${formatDecimal(p.value, locale)} ${p.data!.tx.original.feeCurrency}` : ''),
     },
     {
-      colId: 'status', headerName: t('statement.status'), width: 110, hide: !hasStatus,
-      valueGetter: (p) => p.data!.tx.original.status,
+      colId: 'status', headerName: t('statement.status'), width: 105, hide: !hasStatus,
+      valueGetter: (p) => p.data!.tx.original.status ?? '',
+      valueFormatter: (p) => p.value || t('statement.noStatus'),
+      cellStyle: (p) => (p.value ? { color: 'inherit', fontWeight: 400 } : ATTENTION),
     },
     {
-      colId: 'rate', headerName: t('statement.rate'), width: 170, type: 'rightAligned',
+      colId: 'rate', headerName: t('statement.rate'), width: 150, type: 'rightAligned',
       editable: (p) => needsRate(p.data),
       valueGetter: (p) => p.data!.entry?.rate?.value ?? '',
       valueFormatter: (p) => {

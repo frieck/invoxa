@@ -1,46 +1,20 @@
-export type CsvDelimiter = ',' | ';';
+import { FileError } from './table';
+import type { CsvDelimiter, StatementTable, TableRow } from './table';
 
-export type CsvProblem =
-  | 'not_utf8'
-  | 'empty'
-  | 'malformed_quotes'
-  | 'unknown_format'
-  | 'header_changed'
-  | 'no_transactions';
-
-export class CsvError extends Error {
-  constructor(readonly problem: CsvProblem) {
-    super(problem);
-  }
-}
-
-export interface CsvRow {
-  // Where the row starts in the file, counted from 1.
-  line: number;
-  cells: string[];
-}
-
-export interface CsvTable {
-  delimiter: CsvDelimiter;
-  // Unique, so a mapping can point at a column by name.
-  headers: string[];
-  rows: CsvRow[];
-}
-
-function splitRows(text: string, delimiter: CsvDelimiter): CsvRow[] {
-  const rows: CsvRow[] = [];
+function splitRows(text: string, delimiter: CsvDelimiter): TableRow[] {
+  const rows: TableRow[] = [];
   let position = 0;
   let line = 1;
 
   while (position < text.length) {
-    const row: CsvRow = { line, cells: [] };
+    const row: TableRow = { line, cells: [] };
     for (;;) {
       let cell = '';
       if (text[position] === '"') {
         position++;
         for (;;) {
           const quote = text.indexOf('"', position);
-          if (quote === -1) throw new CsvError('malformed_quotes');
+          if (quote === -1) throw new FileError('malformed_quotes');
           cell += text.slice(position, quote);
           position = quote + 1;
           if (text[position] !== '"') break;
@@ -49,7 +23,7 @@ function splitRows(text: string, delimiter: CsvDelimiter): CsvRow[] {
         }
         line += cell.split('\n').length - 1;
         if (position < text.length && text[position] !== delimiter && text[position] !== '\n') {
-          throw new CsvError('malformed_quotes');
+          throw new FileError('malformed_quotes');
         }
       } else {
         const start = position;
@@ -87,18 +61,18 @@ function headerWidth(text: string, delimiter: CsvDelimiter): number {
   }
 }
 
-export function readCsv(bytes: Uint8Array, delimiter?: CsvDelimiter): CsvTable {
+export function readCsv(bytes: Uint8Array, delimiter?: CsvDelimiter): StatementTable {
   let text: string;
   try {
     // TextDecoder also drops the BOM.
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/\r\n?/g, '\n');
   } catch {
-    throw new CsvError('not_utf8');
+    throw new FileError('not_utf8');
   }
-  if (text.trim() === '') throw new CsvError('empty');
+  if (text.trim() === '') throw new FileError('empty');
 
   const chosen = delimiter ?? (headerWidth(text, ';') > headerWidth(text, ',') ? ';' : ',');
   const [header, ...rows] = splitRows(text, chosen);
-  if (!header || header.cells.length < 2) throw new CsvError('unknown_format');
+  if (!header || header.cells.length < 2) throw new FileError('unknown_format');
   return { delimiter: chosen, headers: uniqueHeaders(header.cells), rows };
 }
