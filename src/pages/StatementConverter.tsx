@@ -246,6 +246,7 @@ export default function StatementConverter() {
     setSaving(true);
     try {
       await writeFile(path, generateOfx({ ...conversion, generatedAt: new Date() }));
+      setReview((r) => r && ({ ...r, edited: false }));
       notifications.show({ message: t('statement.saved'), color: 'green' });
     } catch (e: unknown) {
       notifications.show({ message: String(e), color: 'red' });
