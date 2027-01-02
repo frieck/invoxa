@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   IconLayoutDashboard, IconFileInvoice, IconUsers,
   IconBuildingStore, IconTemplate, IconChartBar,
-  IconSettings, IconPlus, IconSun, IconMoon, IconDeviceDesktop,
+  IconSettings, IconPlus, IconFileExport, IconSun, IconMoon, IconDeviceDesktop,
 } from '@tabler/icons-react';
 
 type ColorSchemeValue = 'auto' | 'light' | 'dark';
@@ -20,6 +20,7 @@ const mainItems: NavItem[] = [
   { path: '/dashboard', labelKey: 'nav.dashboard', icon: IconLayoutDashboard },
   { path: '/invoices', labelKey: 'nav.invoices', icon: IconFileInvoice },
   { path: '/clients', labelKey: 'nav.clients', icon: IconUsers },
+  { path: '/statement-converter', labelKey: 'nav.statementConverter', icon: IconFileExport },
 ];
 
 const configItems: NavItem[] = [

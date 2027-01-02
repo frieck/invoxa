@@ -69,13 +69,17 @@ export function parseDate(text: string, order: DateOrder): { date: IsoDate; time
   return { date, time: `${String(hour).padStart(2, '0')}:${minute}:${secondOfMinute}` };
 }
 
-const filled = (values: string[]) => values.filter((value) => value.trim() !== '');
-
 // One result settles the format; several mean the file alone cannot tell and the user must choose.
+// Text that no format reads, such as a "Total" footer, does not count.
+function possibleFormats<T>(formats: T[], values: string[], reads: (value: string, format: T) => boolean): T[] {
+  const readable = values.filter((value) => formats.some((format) => reads(value, format)));
+  return readable.length === 0 ? [] : formats.filter((format) => readable.every((value) => reads(value, format)));
+}
+
 export function possibleDecimalSeparators(values: string[]): DecimalSeparator[] {
-  return DECIMAL_SEPARATORS.filter((s) => filled(values).every((value) => parseAmount(value, s) !== null));
+  return possibleFormats(DECIMAL_SEPARATORS, values, (value, separator) => parseAmount(value, separator) !== null);
 }
 
 export function possibleDateOrders(values: string[]): DateOrder[] {
-  return DATE_ORDERS.filter((order) => filled(values).every((value) => parseDate(value, order) !== null));
+  return possibleFormats(DATE_ORDERS, values, (value, order) => parseDate(value, order) !== null);
 }

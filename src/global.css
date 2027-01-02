@@ -16,3 +16,7 @@ select,
   -webkit-user-select: text !important;
   user-select: text !important;
 }
+
+.statement-row-excluded {
+  opacity: 0.45;
+}

@@ -17,6 +17,12 @@ export async function getSettings(): Promise<AppSettings> {
   };
 }
 
+export async function getJsonSetting<T>(key: string, fallback: T): Promise<T> {
+  const db = await getDb();
+  const rows = await db.select<{ value: string }[]>('SELECT value FROM settings WHERE key = ?', [key]);
+  return rows[0] ? JSON.parse(rows[0].value) : fallback;
+}
+
 export async function setSetting(key: string, value: string): Promise<void> {
   const db = await getDb();
   await db.execute(

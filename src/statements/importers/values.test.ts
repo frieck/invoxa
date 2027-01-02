@@ -66,7 +66,12 @@ describe('format suggestions', () => {
     expect(possibleDecimalSeparators(['1,234'])).toEqual(['.', ',']);
   });
 
-  it('offers nothing when no format reads every value', () => {
+  it('does not let a footer or an empty cell get in the way', () => {
+    expect(possibleDateOrders(['25/06/2026', '', 'Total'])).toEqual(['DMY']);
+  });
+
+  it('offers nothing when the values disagree or none can be read', () => {
+    expect(possibleDateOrders(['Total', ''])).toEqual([]);
     expect(possibleDateOrders(['25/06/2026', '06/25/2026'])).toEqual([]);
   });
 });

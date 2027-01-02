@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { convertTransactions } from '../convert';
-import { standardOfx } from '../exporters/standard';
 import { buildFitIds } from '../fitId';
+import { generateOfx } from '../ofx';
 import { importMappedCsv } from './mappedCsv';
 import type { CsvMapping } from './mappedCsv';
 
@@ -133,7 +133,7 @@ describe('importMappedCsv', () => {
     expect(() => importRows({})).toThrow(expect.objectContaining({ problem: 'no_transactions' }));
   });
 
-  it('goes from a euro CSV of an unknown bank to a standard OFX in BRL', async () => {
+  it('goes from a euro CSV of an unknown bank to an OFX in BRL', async () => {
     const { statement, issues } = importMappedCsv(bytes(
       'Buchung;Text;Betrag',
       '03.06.2026;Zahlung Kunde;1.000,00',
@@ -161,10 +161,8 @@ describe('importMappedCsv', () => {
     );
     expect(converted.issues).toEqual([]);
 
-    const ofx = new TextDecoder().decode(standardOfx.generate({
-      account: { bankId: '1', accountId: '2' }, periodStart: '2026-06-01', periodEnd: '2026-06-30',
-      currency: converted.currency, closingBalance: null, entries: converted.entries,
-      generatedAt: new Date('2026-07-01T12:00:00Z'),
+    const ofx = new TextDecoder().decode(generateOfx({
+      currency: converted.currency, entries: converted.entries, generatedAt: new Date('2026-07-01T12:00:00Z'),
     }));
     expect(ofx).toContain('<CURDEF>BRL');
     expect(ofx.match(/<TRNAMT>[-\d.]+/g)).toEqual(['<TRNAMT>5800.00', '<TRNAMT>-1477.95']);

@@ -11,6 +11,7 @@ import InvoiceDetail from './pages/InvoiceDetail';
 import Clients from './pages/Clients';
 import Supplier from './pages/Supplier';
 import Templates from './pages/Templates';
+import StatementConverter from './pages/StatementConverter';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import UpdateChecker from './components/UpdateChecker';
@@ -41,6 +42,7 @@ export default function App() {
               <Route path="invoices/new" element={<InvoiceDetail />} />
               <Route path="invoices/:id" element={<InvoiceDetail />} />
               <Route path="clients" element={<Clients />} />
+              <Route path="statement-converter" element={<StatementConverter />} />
               <Route path="supplier" element={<Supplier />} />
               <Route path="templates" element={<Templates />} />
               <Route path="reports" element={<Reports />} />

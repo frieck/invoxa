@@ -2,6 +2,7 @@ import { decimal } from '../money';
 import type { Direction, ParsedStatement, ParsedTransaction } from '../types';
 import { CsvError, readCsv } from './csvTable';
 import type { CsvDelimiter, CsvRow, CsvTable } from './csvTable';
+import { directionFromText } from './typeWords';
 import { parseAmount, parseDate } from './values';
 import type { DateOrder, DecimalSeparator } from './values';
 
@@ -9,8 +10,24 @@ export type AmountMapping =
   // The sign gives the direction.
   | { kind: 'signed'; column: string }
   | { kind: 'split'; creditColumn: string; debitColumn: string }
-  // Another column says the direction, in words the user sorted into the two lists.
-  | { kind: 'typed'; column: string; typeColumn: string; creditValues: string[]; debitValues: string[] };
+  // Another column says the direction. Words the user did not sort into the lists are read only
+  // when their meaning is clear.
+  | {
+    kind: 'typed';
+    column: string;
+    typeColumn: string;
+    creditValues: string[];
+    debitValues: string[];
+    received?: ReceivedSide;
+  };
+
+// For a file with both sides of each transfer, the one sent and the one received. The side in the
+// account's currency is the account's own, which tells money in from money out.
+export interface ReceivedSide {
+  column: string;
+  currencyColumn: string;
+  accountCurrency: string;
+}
 
 // Plain JSON, so it can be saved and applied to next month's file.
 export interface CsvMapping {
@@ -69,19 +86,42 @@ function readCurrency(text: string): string {
   return currency;
 }
 
-function readAmount(raw: Record<string, string>, mapping: CsvMapping): { amount: string; direction: Direction | null } {
+type TypedAmount = Extract<AmountMapping, { kind: 'typed' }>;
+
+function directionFromType(type: string, amount: TypedAmount): Direction | null {
+  const listed = (words: string[]) => words.some((word) => sameWord(word, type));
+  if (listed(amount.creditValues)) return 'credit';
+  return listed(amount.debitValues) ? 'debit' : directionFromText(type);
+}
+
+function directionFromSides(sent: string, received: string, accountCurrency: string): Direction | null {
+  if (!sent || !received || (sent === accountCurrency) === (received === accountCurrency)) return null;
+  return received === accountCurrency ? 'credit' : 'debit';
+}
+
+function readAmount(
+  raw: Record<string, string>,
+  mapping: CsvMapping,
+): { amount: string; currency: string; direction: Direction | null } {
+  const { amount } = mapping;
+  const currencyText = 'fixed' in mapping.currency ? mapping.currency.fixed : raw[mapping.currency.column];
   const read = (column: string) => {
     if (raw[column].trim() === '') return null;
     const value = parseAmount(raw[column], mapping.decimalSeparator);
     if (value === null) throw new RowError('invalid_amount');
     return value;
   };
+  const required = (column: string) => {
+    const value = read(column);
+    if (value === null) throw new RowError('missing_amount');
+    return value;
+  };
   // A negative credit may be a reversal or just how the bank writes it: the user decides.
-  const unsigned = (value: string, direction: Direction | null) => ({
+  const unsigned = (value: string, direction: Direction | null, currency = currencyText) => ({
     amount: value.replace('-', ''),
+    currency: readCurrency(currency),
     direction: direction === 'credit' && value.startsWith('-') ? null : direction,
   });
-  const { amount } = mapping;
 
   if (amount.kind === 'split') {
     const credit = read(amount.creditColumn);
@@ -93,17 +133,24 @@ function readAmount(raw: Record<string, string>, mapping: CsvMapping): { amount:
     if (hasDebit) return unsigned(debit, 'debit');
     const zero = credit ?? debit;
     if (zero === null) throw new RowError('missing_amount');
-    return { amount: zero, direction: null };
+    return unsigned(zero, null);
   }
 
-  const value = read(amount.column);
-  if (value === null) throw new RowError('missing_amount');
   if (amount.kind === 'typed') {
-    const matches = (words: string[]) => words.some((word) => sameWord(word, raw[amount.typeColumn]));
-    return unsigned(value, matches(amount.creditValues) ? 'credit' : matches(amount.debitValues) ? 'debit' : null);
+    const byType = directionFromType(raw[amount.typeColumn], amount);
+    if (!amount.received) return unsigned(required(amount.column), byType);
+    const { column, currencyColumn, accountCurrency } = amount.received;
+    const code = (text: string) => text.trim().toUpperCase();
+    const bySides = directionFromSides(code(currencyText), code(raw[currencyColumn]), accountCurrency);
+    const direction = byType && bySides && byType !== bySides ? null : bySides ?? byType;
+    return direction === 'credit' && code(raw[currencyColumn]) === accountCurrency
+      ? unsigned(required(column), direction, raw[currencyColumn])
+      : unsigned(required(amount.column), direction);
   }
-  if (decimal(value).isZero()) return { amount: value, direction: null };
-  return { amount: value.replace('-', ''), direction: value.startsWith('-') ? 'debit' : 'credit' };
+
+  const value = required(amount.column);
+  if (decimal(value).isZero()) return unsigned(value, null);
+  return unsigned(value.replace('-', ''), value.startsWith('-') ? 'debit' : 'credit');
 }
 
 function readFee(raw: Record<string, string>, mapping: CsvMapping, currency: string) {
@@ -128,8 +175,7 @@ function readRow(row: CsvRow, headers: string[], mapping: CsvMapping): ParsedTra
 
   const when = parseDate(raw[mapping.dateColumn], mapping.dateOrder);
   if (!when) throw new RowError('invalid_date');
-  const { amount, direction } = readAmount(raw, mapping);
-  const currency = 'fixed' in mapping.currency ? mapping.currency.fixed : readCurrency(raw[mapping.currency.column]);
+  const { amount, currency, direction } = readAmount(raw, mapping);
   const fee = readFee(raw, mapping, currency);
   const description = normalize(raw[mapping.descriptionColumn]);
 
